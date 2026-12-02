@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#0B1F3A"/>
+  <rect x="36" y="36" width="440" height="440" rx="88" stroke="#38BDF8" stroke-opacity="0.28" stroke-width="6"/>
+  <!-- Academic Graduation Cap -->
+  <path d="M256 126L114 192L256 258L398 192L256 126Z" fill="#38BDF8"/>
+  <path d="M162 222V282C162 308 204 334 256 334C308 334 350 308 350 282V222L256 266L162 222Z" fill="#FFFFFF"/>
+  <path d="M376 204V276" stroke="#38BDF8" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="376" cy="284" r="14" fill="#FFFFFF"/>
+  <!-- Task Checklist Bar -->
+  <rect x="148" y="366" width="216" height="22" rx="11" fill="#FFFFFF" fill-opacity="0.92"/>
+  <rect x="184" y="406" width="144" height="16" rx="8" fill="#38BDF8" fill-opacity="0.85"/>
+</svg>

@@ -1,0 +1,311 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default-deny all unspecified paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable security primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Entity validation blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.uid is string &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.displayName is string &&
+        data.displayName.size() <= 120 &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 160 &&
+        data.photoURL is string &&
+        data.photoURL.size() <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll([
+          'userId',
+          'title',
+          'course',
+          'lecturer',
+          'deadlineDate',
+          'deadlineTime',
+          'description',
+          'status',
+          'completedAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'title',
+          'course',
+          'lecturer',
+          'deadlineDate',
+          'deadlineTime',
+          'description',
+          'status',
+          'completedAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.userId is string &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 200 &&
+        data.course is string &&
+        data.course.size() >= 1 &&
+        data.course.size() <= 120 &&
+        data.lecturer is string &&
+        data.lecturer.size() >= 1 &&
+        data.lecturer.size() <= 120 &&
+        data.deadlineDate is string &&
+        data.deadlineDate.size() == 10 &&
+        data.deadlineDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.deadlineTime is string &&
+        data.deadlineTime.size() == 5 &&
+        data.deadlineTime.matches('^\\d{2}:\\d{2}$') &&
+        data.description is string &&
+        data.description.size() <= 2000 &&
+        data.status in ['pending', 'completed'] &&
+        data.completedAt is string &&
+        data.completedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotificationPreference(data) {
+      return data.keys().hasAll([
+          'userId',
+          'enabled',
+          'notifyOneDay',
+          'notifyThreeHours',
+          'notifyOneHour',
+          'notifyOverdue',
+          'timezone',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'enabled',
+          'notifyOneDay',
+          'notifyThreeHours',
+          'notifyOneHour',
+          'notifyOverdue',
+          'timezone',
+          'updatedAt'
+        ]) &&
+        data.userId is string &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.enabled is bool &&
+        data.notifyOneDay is bool &&
+        data.notifyThreeHours is bool &&
+        data.notifyOneHour is bool &&
+        data.notifyOverdue is bool &&
+        data.timezone is string &&
+        data.timezone.size() >= 1 &&
+        data.timezone.size() <= 64 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotificationLog(data) {
+      return data.keys().hasAll([
+          'userId',
+          'taskId',
+          'taskTitle',
+          'milestone',
+          'deadlineLabel',
+          'channel',
+          'sentAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'taskId',
+          'taskTitle',
+          'milestone',
+          'deadlineLabel',
+          'channel',
+          'sentAt'
+        ]) &&
+        data.userId is string &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.taskId is string &&
+        isValidId(data.taskId) &&
+        data.taskTitle is string &&
+        data.taskTitle.size() >= 1 &&
+        data.taskTitle.size() <= 200 &&
+        data.milestone in ['one_day', 'three_hours', 'one_hour', 'overdue'] &&
+        data.deadlineLabel is string &&
+        data.deadlineLabel.size() >= 1 &&
+        data.deadlineLabel.size() <= 80 &&
+        data.channel in ['fcm', 'pwa_sw', 'browser'] &&
+        data.sentAt is timestamp;
+    }
+
+    function isValidFcmToken(data) {
+      return data.keys().hasAll(['userId', 'token', 'platform', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'token', 'platform', 'updatedAt']) &&
+        data.userId is string &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.token is string &&
+        data.token.size() >= 10 &&
+        data.token.size() <= 512 &&
+        data.platform is string &&
+        data.platform.size() >= 1 &&
+        data.platform.size() <= 120 &&
+        data.updatedAt is timestamp;
+    }
+
+    // Private per-user profile & isolated subcollections
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(taskId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(taskId) &&
+          isValidTask(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(taskId) &&
+          isValidTask(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            // Action 1: Toggle status selesai / aktif
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completedAt', 'updatedAt']) ||
+            // Action 2: Edit rincian tugas
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title',
+              'course',
+              'lecturer',
+              'deadlineDate',
+              'deadlineTime',
+              'description',
+              'status',
+              'completedAt',
+              'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(taskId);
+      }
+
+      match /preferences/{prefId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(prefId);
+        allow list: if false;
+        allow create: if isVerifiedUser() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(prefId) &&
+          isValidNotificationPreference(incoming()) &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(prefId) &&
+          isValidNotificationPreference(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'enabled',
+            'notifyOneDay',
+            'notifyThreeHours',
+            'notifyOneHour',
+            'notifyOverdue',
+            'timezone',
+            'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      match /notificationLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(logId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(logId) &&
+          isValidNotificationLog(incoming()) &&
+          incoming().sentAt == request.time;
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(logId);
+      }
+
+      match /fcmTokens/{tokenId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(tokenId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(tokenId) &&
+          isValidFcmToken(incoming()) &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(tokenId) &&
+          isValidFcmToken(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['token', 'platform', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(tokenId);
+      }
+    }
+  }
+}

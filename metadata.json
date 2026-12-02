@@ -1,0 +1,6 @@
+{
+  "name": "PENGINGAT TUGAS KULIAH",
+  "description": "Aplikasi pengingat tugas kuliah modern dengan pengurutan deadline otomatis, hitung mundur waktu nyata, dan notifikasi batas waktu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
