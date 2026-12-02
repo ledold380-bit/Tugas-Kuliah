@@ -279,9 +279,12 @@ export async function registerFcmTokenForUser(userId: string): Promise<FcmSyncRe
   }
 
   try {
+    const baseUrl = import.meta.env.BASE_URL || '/';
     const swRegistration =
       'serviceWorker' in navigator
-        ? await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' })
+        ? await navigator.serviceWorker.register(`${baseUrl}firebase-messaging-sw.js`, {
+            scope: baseUrl,
+          })
         : undefined;
 
     const messaging = getMessaging(app);
@@ -360,11 +363,14 @@ export async function showNativeReminderNotification(params: {
     return null;
   }
 
+  const baseUrl = import.meta.env.BASE_URL || '/';
+  const iconUrl = `${baseUrl}pwa-192x192.png`;
+
   try {
     const notification = new window.Notification(params.title, {
       body: params.body,
-      icon: '/pwa-192x192.png',
-      badge: '/pwa-192x192.png',
+      icon: iconUrl,
+      badge: iconUrl,
       tag: params.tag,
     });
     notification.onclick = () => {
@@ -378,15 +384,15 @@ export async function showNativeReminderNotification(params: {
 
   try {
     if ('serviceWorker' in navigator) {
-      const reg = await navigator.serviceWorker.getRegistration();
+      const reg = await navigator.serviceWorker.getRegistration(baseUrl);
       if (reg) {
         await reg.showNotification(params.title, {
           body: params.body,
-          icon: '/pwa-192x192.png',
-          badge: '/pwa-192x192.png',
+          icon: iconUrl,
+          badge: iconUrl,
           tag: params.tag,
           renotify: false,
-          data: { url: '/' },
+          data: { url: baseUrl },
         } as NotificationOptions);
         return 'pwa_sw';
       }

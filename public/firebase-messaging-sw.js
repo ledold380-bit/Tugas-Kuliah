@@ -20,15 +20,18 @@ self.addEventListener('push', (event) => {
   const body = notification.body || data.body || 'Anda memiliki pengingat batas waktu tugas.';
   const tag = data.tag || notification.tag || 'pengingat-tugas-kuliah';
 
+  const scopeUrl = (self.registration && self.registration.scope) || '/';
+  const iconUrl = new URL('pwa-192x192.png', scopeUrl).href;
+
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
-      icon: '/pwa-192x192.png',
-      badge: '/pwa-192x192.png',
+      icon: iconUrl,
+      badge: iconUrl,
       tag,
       renotify: false,
       data: {
-        url: data.url || '/',
+        url: data.url || scopeUrl,
       },
     })
   );
@@ -36,7 +39,8 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+  const scopeUrl = (self.registration && self.registration.scope) || '/';
+  const targetUrl = (event.notification.data && event.notification.data.url) || scopeUrl;
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {

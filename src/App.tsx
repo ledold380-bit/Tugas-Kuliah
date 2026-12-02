@@ -152,25 +152,35 @@ export default function App() {
 
   // Monitor Firebase Auth state
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      setUser(firebaseUser);
-      setAuthReady(true);
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      async (firebaseUser) => {
+        setUser(firebaseUser);
+        setAuthReady(true);
 
-      if (firebaseUser) {
-        try {
-          await upsertUserProfile(firebaseUser);
-        } catch (err) {
-          console.error('Gagal memperbarui profil pengguna:', err);
+        if (firebaseUser) {
+          try {
+            await upsertUserProfile(firebaseUser);
+          } catch (err) {
+            console.error('Gagal memperbarui profil pengguna:', err);
+          }
+        } else {
+          setTasks([]);
+          setNotificationLogs([]);
+          setNotificationPrefs(DEFAULT_NOTIFICATION_PREFERENCES);
+          setLogsReady(false);
+          setTasksLoading(false);
+          setFirestoreError(null);
         }
-      } else {
-        setTasks([]);
-        setNotificationLogs([]);
-        setNotificationPrefs(DEFAULT_NOTIFICATION_PREFERENCES);
-        setLogsReady(false);
-        setTasksLoading(false);
-        setFirestoreError(null);
+      },
+      (error) => {
+        console.error('Firebase Auth state error:', error);
+        setAuthError(
+          'Gagal memeriksa sesi akun Google. Periksa konfigurasi Firebase atau koneksi internet Anda.'
+        );
+        setAuthReady(true);
       }
-    });
+    );
 
     return () => unsubscribe();
   }, []);
@@ -358,6 +368,10 @@ export default function App() {
       } else if (code === 'auth/popup-blocked') {
         setAuthError(
           'Browser memblokir jendela pop-up Google Sign-In. Izinkan pop-up untuk situs ini lalu coba lagi.'
+        );
+      } else if (code === 'auth/unauthorized-domain') {
+        setAuthError(
+          `Domain "${window.location.hostname}" belum terdaftar di Firebase Authentication (Authorized domains). Tambahkan domain ini di Firebase Console.`
         );
       } else if (code === 'auth/network-request-failed') {
         setAuthError('Koneksi jaringan terputus. Periksa internet Anda lalu coba masuk kembali.');
